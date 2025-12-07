@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Поле - 2 Маркера</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+</head>
+<body>
+
+    <!-- ===================== Настройка файлов маркеров ===================== -->
+    <script>
+        // Просто укажи свои файлы .patt и .png
+        const markers = {
+            A: { patt: 'APa.patt', png: 'AIm.png' },
+            B: { patt: 'BPa.patt', png: 'BIm.png' }
+        };
+    </script>
+
+    <div class="info-panel">
+        <h2>AR Поле (2 маркера)</h2>
+        <div class="marker-status">
+            <div>
+                <span class="marker-label">Маркер A:</span>
+                <span id="markerAStatus" class="marker-not-found">Не найден</span>
+            </div>
+            <div>
+                <span class="marker-label">Маркер B:</span>
+                <span id="markerBStatus" class="marker-not-found">Не найден</span>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <p><strong>Инструкция:</strong></p>
+            <p>1. Распечатайте маркеры и разместите их в углах поля</p>
+            <p>2. Наведите камеру на маркеры</p>
+            <p>3. Когда оба маркера будут видны, появится поле</p>
+        </div>
+    </div>
+
+    <!-- ===================== AR Сцена ===================== -->
+    <a-scene embedded arjs="sourceType: webcam; detectionMode: mono;">
+        <!-- Маркер A -->
+        <a-marker type="pattern" id="markerA" emitevents="true" url="">
+            <a-box position="0 0.5 0" color="#FF5722" scale="0.5 0.5 0.5"></a-box>
+            <a-text value="A" position="0 1 0" color="white" align="center" scale="2 2 2"></a-text>
+        </a-marker>
+
+        <!-- Маркер B -->
+        <a-marker type="pattern" id="markerB" emitevents="true" url="">
+            <a-box position="0 0.5 0" color="#4CAF50" scale="0.5 0.5 0.5"></a-box>
+            <a-text value="B" position="0 1 0" color="white" align="center" scale="2 2 2"></a-text>
+        </a-marker>
+
+        <!-- Поле между маркерами -->
+        <a-entity id="field" visible="false">
+            <a-plane id="field-plane" position="0 0.01 0" width="1" height="1" color="rgba(33, 150, 243, 0.3)" opacity="0.5"></a-plane>
+            <a-entity class="field-border">
+                <a-box position="0.5 0.02 0" width="0.05" height="0.04" depth="1" color="#2196F3"></a-box>
+                <a-box position="-0.5 0.02 0" width="0.05" height="0.04" depth="1" color="#2196F3"></a-box>
+                <a-box position="0 0.02 0.5" width="1" height="0.04" depth="0.05" color="#2196F3"></a-box>
+                <a-box position="0 0.02 -0.5" width="1" height="0.04" depth="0.05" color="#2196F3"></a-box>
+            </a-entity>
+        </a-entity>
+
+        <a-entity camera></a-entity>
+    </a-scene>
+
+    <!-- ===================== Панель информации ===================== -->
+    <div class="field-info" id="fieldInfo">
+        <p><strong>Статус поля:</strong> <span id="fieldStatus">Не определено</span></p>
+        <div class="coordinates" id="coordinates">
+            Координаты маркеров:<br>A: Не обнаружен<br>B: Не обнаружен
+        </div>
+        <button id="calculateBtn" class="btn" disabled>Рассчитать поле</button>
+    </div>
+
+    <!-- ===================== Скрипт ===================== -->
+    <script>
+        // Подставляем .patt для маркеров
+        document.querySelector('#markerA').setAttribute('url', markers.A.patt);
+        document.querySelector('#markerB').setAttribute('url', markers.B.patt);
+
+        const markerAStatus = document.getElementById('markerAStatus');
+        const markerBStatus = document.getElementById('markerBStatus');
+        const fieldStatus = document.getElementById('fieldStatus');
+        const coordinates = document.getElementById('coordinates');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const field = document.getElementById('field');
+        const fieldPlane = document.getElementById('field-plane');
+
+        let markerAFound = false;
+        let markerBFound = false;
+
+        const markerA = document.querySelector('#markerA');
+        const markerB = document.querySelector('#markerB');
+
+        // События маркеров
+        markerA.addEventListener('markerFound', () => { markerAFound = true; markerAStatus.textContent = 'Найден'; markerAStatus.className = 'marker-found'; updateField(); });
+        markerA.addEventListener('markerLost', () => { markerAFound = false; markerAStatus.textContent = 'Не найден'; markerAStatus.className = 'marker-not-found'; updateField(); });
+        markerB.addEventListener('markerFound', () => { markerBFound = true; markerBStatus.textContent = 'Найден'; markerBStatus.className = 'marker-found'; updateField(); });
+        markerB.addEventListener('markerLost', () => { markerBFound = false; markerBStatus.textContent = 'Не найден'; markerBStatus.className = 'marker-not-found'; updateField(); });
+
+        function updateField() {
+            if (markerAFound && markerBFound) {
+                field.setAttribute('visible', 'true');
+                fieldStatus.textContent = 'Определено';
+                fieldStatus.style.color = '#4CAF50';
+                calculateBtn.disabled = false;
+
+                const posA = markerA.object3D.position;
+                const posB = markerB.object3D.position;
+                const centerX = (posA.x + posB.x) / 2;
+                const centerZ = (posA.z + posB.z) / 2;
+                const width = Math.abs(posB.x - posA.x);
+                const height = Math.abs(posB.z - posA.z);
+
+                field.setAttribute('position', `${centerX} 0 ${centerZ}`);
+                fieldPlane.setAttribute('width', width);
+                fieldPlane.setAttribute('height', height);
+
+                const borders = document.querySelectorAll('.field-border a-box');
+                borders[0].setAttribute('position', `${width/2} 0.02 0`); borders[0].setAttribute('depth', height);
+                borders[1].setAttribute('position', `-${width/2} 0.02 0`); borders[1].setAttribute('depth', height);
+                borders[2].setAttribute('position', `0 0.02 ${height/2}`); borders[2].setAttribute('width', width);
+                borders[3].setAttribute('position', `0 0.02 -${height/2}`); borders[3].setAttribute('width', width);
+
+                coordinates.innerHTML = `Координаты маркеров:<br>A: x=${posA.x.toFixed(2)}, z=${posA.z.toFixed(2)}<br>B: x=${posB.x.toFixed(2)}, z=${posB.z.toFixed(2)}<br>Размеры: ${width.toFixed(2)} × ${height.toFixed(2)}`;
+            } else {
+                field.setAttribute('visible', 'false');
+                fieldStatus.textContent = 'Не определено';
+                fieldStatus.style.color = '#f44336';
+                calculateBtn.disabled = true;
+                coordinates.innerHTML = `Координаты маркеров:<br>A: ${markerAFound ? 'Найден' : 'Не обнаружен'}<br>B: ${markerBFound ? 'Найден' : 'Не обнаружен'}`;
+            }
+        }
+
+        calculateBtn.addEventListener('click', () => {
+            if (markerAFound && markerBFound) {
+                const posA = markerA.object3D.position;
+                const posB = markerB.object3D.position;
+                const width = Math.abs(posB.x - posA.x);
+                const height = Math.abs(posB.z - posA.z);
+                alert(`Поле определено!\nШирина: ${width.toFixed(2)}\nВысота: ${height.toFixed(2)}`);
+            }
+        });
+    </script>
+</body>
+</html>
